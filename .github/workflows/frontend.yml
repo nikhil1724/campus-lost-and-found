@@ -1,0 +1,80 @@
+name: Frontend CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'campus-frontend/**'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'campus-frontend/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: [16.x, 18.x]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: campus-frontend/package-lock.json
+
+    - name: Install Dependencies
+      run: |
+        cd campus-frontend
+        npm ci
+
+    - name: Run Tests
+      run: |
+        cd campus-frontend
+        npm test -- --coverage --watchAll=false
+
+    - name: Build Application
+      run: |
+        cd campus-frontend
+        npm run build
+
+    - name: Upload Build Artifacts
+      uses: actions/upload-artifact@v3
+      if: success()
+      with:
+        name: frontend-build
+        path: campus-frontend/build/
+
+    - name: Upload Coverage Reports
+      uses: codecov/codecov-action@v3
+      if: matrix.node-version == '16.x'
+      with:
+        files: campus-frontend/coverage/lcov.info
+        flags: frontend
+        fail_ci_if_error: false
+
+    - name: Build Docker Image
+      if: github.ref == 'refs/heads/main'
+      run: |
+        cd campus-frontend
+        docker build -t campus-lost-found-frontend:latest .
+        docker build -t campus-lost-found-frontend:${{ github.sha }} .
+
+    - name: Push Docker Image
+      if: github.ref == 'refs/heads/main'
+      env:
+        REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
+        USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: |
+        docker login -u $USERNAME -p $PASSWORD $REGISTRY
+        docker tag campus-lost-found-frontend:latest $REGISTRY/campus-lost-found-frontend:latest
+        docker tag campus-lost-found-frontend:${{ github.sha }} $REGISTRY/campus-lost-found-frontend:${{ github.sha }}
+        docker push $REGISTRY/campus-lost-found-frontend:latest
+        docker push $REGISTRY/campus-lost-found-frontend:${{ github.sha }}
