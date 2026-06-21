@@ -60,7 +60,7 @@ docker-compose up -d
 cd backend
 
 # Set environment variables
-export JAVA_HOME=/path/to/jdk17
+export JAVA_HOME=/path/to/jdk25
 export MYSQL_HOST=localhost
 export MYSQL_USER=root
 export MYSQL_PASSWORD=yourpassword
@@ -70,7 +70,7 @@ export APP_JWT_SECRET=your-secret-key-change-this
 #### 2. Build JAR
 
 ```bash
-mvn clean package -DskipTests
+./mvnw clean package -DskipTests
 ```
 
 Output: `target/campus-lost-and-found-0.0.1-SNAPSHOT.jar`
@@ -107,9 +107,9 @@ app.jwt.expirationMs=86400000
 
 #### 5. Run Application
 
-**Option A: Using Maven**
+**Option A: Using Maven Wrapper**
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 **Option B: Using JAR**
@@ -129,8 +129,8 @@ After=network.target mysql.service
 [Service]
 User=www-data
 WorkingDirectory=/opt/campus-lost-found
-Environment="JAVA_HOME=/usr/lib/jvm/java-17-openjdk"
-ExecStart=/usr/lib/jvm/java-17-openjdk/bin/java -jar /opt/campus-lost-found/app.jar
+Environment="JAVA_HOME=/usr/lib/jvm/java-25-openjdk"
+ExecStart=/usr/lib/jvm/java-25-openjdk/bin/java -jar /opt/campus-lost-found/app.jar
 Restart=on-failure
 RestartSec=10
 

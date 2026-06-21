@@ -20,7 +20,7 @@ A full-stack web application for reporting, searching, and managing lost and fou
 - **Database**: H2 (Development), MySQL 8.2.0 (Production)
 - **Authentication**: JWT (JSON Web Tokens)
 - **ORM**: Spring Data JPA with Hibernate 6.2.2
-- **Build Tool**: Maven 3.8+
+- **Build Tool**: Maven Wrapper (pinned Maven 3.9.15)
 
 ### Frontend
 - **Framework**: React 18
@@ -33,9 +33,10 @@ A full-stack web application for reporting, searching, and managing lost and fou
 ### 1. Backend
 ```bash
 cd backend
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 Runs on http://localhost:8080
+On Windows PowerShell, use `./mvnw.cmd spring-boot:run`.
 
 ### 2. Frontend (new terminal)
 ```bash
@@ -138,7 +139,7 @@ API base URL: http://localhost:8080/api
 ```bash
 # Backend JAR
 cd backend
-mvn clean package
+./mvnw clean package
 java -jar target/campus-lost-and-found-0.0.1-SNAPSHOT.jar
 
 # Frontend
@@ -157,7 +158,7 @@ Get-Process node | Stop-Process -Force      # Kill frontend
 ### Compilation Errors
 ```bash
 cd backend
-mvn clean compile
+./mvnw clean compile
 ```
 
 ### Node Issues
