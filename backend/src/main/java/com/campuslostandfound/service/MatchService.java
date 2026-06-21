@@ -23,15 +23,22 @@ public class MatchService {
     private static final int TITLE_WEIGHT = 40;
     private static final int CATEGORY_WEIGHT = 30;
     private static final int LOCATION_WEIGHT = 30;
+    private static final int EMBEDDING_WEIGHT = 60;
     private static final int MIN_SCORE_TO_SAVE = 50;
 
     private final MatchRepository matchRepository;
     private final LostFoundItemRepository itemRepository;
+    private final com.campuslostandfound.repository.ItemEmbeddingRepository itemEmbeddingRepository;
+    private final com.campuslostandfound.ai.AIEmbeddingService aiEmbeddingService;
 
     @Autowired
-    public MatchService(MatchRepository matchRepository, LostFoundItemRepository itemRepository) {
+    public MatchService(MatchRepository matchRepository, LostFoundItemRepository itemRepository,
+                        com.campuslostandfound.repository.ItemEmbeddingRepository itemEmbeddingRepository,
+                        com.campuslostandfound.ai.AIEmbeddingService aiEmbeddingService) {
         this.matchRepository = matchRepository;
         this.itemRepository = itemRepository;
+        this.itemEmbeddingRepository = itemEmbeddingRepository;
+        this.aiEmbeddingService = aiEmbeddingService;
     }
 
     public void processNewItem(LostFoundItem newItem) {
@@ -62,6 +69,31 @@ public class MatchService {
             match.setLostItem(lostItem);
             match.setFoundItem(foundItem);
             match.setMatchScore(score);
+
+            // compute embedding score and explanation
+            double embeddingScore = 0.0;
+            try {
+                var lostEmbList = itemEmbeddingRepository.findByItemId(lostItem.getId());
+                var foundEmbList = itemEmbeddingRepository.findByItemId(foundItem.getId());
+                if (!lostEmbList.isEmpty() && !foundEmbList.isEmpty()) {
+                    double[] a = aiEmbeddingService.fromJson(lostEmbList.get(0).getEmbeddingJson());
+                    double[] b = aiEmbeddingService.fromJson(foundEmbList.get(0).getEmbeddingJson());
+                    double dot = 0, na = 0, nb = 0;
+                    for (int i = 0; i < a.length; i++) { dot += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
+                    embeddingScore = dot / (Math.sqrt(na)*Math.sqrt(nb) + 1e-10);
+                }
+            } catch (Exception e) {
+                embeddingScore = 0.0;
+            }
+            match.setEmbeddingScore(embeddingScore);
+
+            java.util.Map<String,Object> expl = new java.util.HashMap<>();
+            expl.put("titleScore", "see matchScore breakdown");
+            expl.put("embeddingScore", embeddingScore);
+            expl.put("computedScore", score);
+            try {
+                match.setExplanationJson(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(expl));
+            } catch (Exception ignored) {}
             if (match.getStatus() == null) {
                 match.setStatus(MatchStatus.POSSIBLE);
             }
@@ -89,7 +121,27 @@ public class MatchService {
         double locationSimilarity = normalizedSimilarity(lostItem.getLocation(), foundItem.getLocation());
         int locationScore = (int) Math.round(locationSimilarity * LOCATION_WEIGHT);
 
-        return titleScore + categoryScore + locationScore;
+        // embedding similarity (if available)
+        double embeddingScore = 0.0;
+        try {
+            var lostEmbList = itemEmbeddingRepository.findByItemId(lostItem.getId());
+            var foundEmbList = itemEmbeddingRepository.findByItemId(foundItem.getId());
+            if (!lostEmbList.isEmpty() && !foundEmbList.isEmpty()) {
+                double[] a = aiEmbeddingService.fromJson(lostEmbList.get(0).getEmbeddingJson());
+                double[] b = aiEmbeddingService.fromJson(foundEmbList.get(0).getEmbeddingJson());
+                double dot = 0, na = 0, nb = 0;
+                for (int i = 0; i < a.length; i++) { dot += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
+                double cos = dot / (Math.sqrt(na)*Math.sqrt(nb) + 1e-10);
+                embeddingScore = cos; // in [-1,1], but with normalized embeddings should be [0,1]
+            }
+        } catch (Exception e) {
+            embeddingScore = 0.0;
+        }
+
+        int embeddingScoreInt = (int) Math.round(embeddingScore * EMBEDDING_WEIGHT);
+
+        int total = titleScore + categoryScore + locationScore + embeddingScoreInt;
+        return total;
     }
 
     private double normalizedSimilarity(String left, String right) {

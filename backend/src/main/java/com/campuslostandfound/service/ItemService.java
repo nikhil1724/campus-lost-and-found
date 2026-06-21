@@ -36,6 +36,9 @@ public class ItemService {
         this.matchRepository = matchRepository;
     }
 
+    @Autowired
+    private com.campuslostandfound.ai.AIClassificationService aiClassificationService;
+
     public LostFoundItem createItem(ItemRequest request, User user, String imageUrl) {
         if (enforceUserVerification && !user.isVerified()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account not verified by admin");
@@ -48,7 +51,17 @@ public class ItemService {
         item.setLocation(request.getLocation());
         item.setPhoneNo(request.getPhoneNo());
         item.setImageUrl(imageUrl);
-        item.setCategory(request.getCategory());
+        // Auto-detect category when not provided
+        if (request.getCategory() == null) {
+            try {
+                com.campuslostandfound.model.Category detected = aiClassificationService.predictCategory(request.getTitle() + " " + request.getDescription());
+                item.setCategory(detected);
+            } catch (Exception e) {
+                item.setCategory(request.getCategory());
+            }
+        } else {
+            item.setCategory(request.getCategory());
+        }
         item.setTags(request.getTags());
         item.setStatus(ItemStatus.OPEN);
         item.setDateReported(LocalDateTime.now());

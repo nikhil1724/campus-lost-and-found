@@ -39,6 +39,12 @@ public class Match {
     @Column(name = "match_score", nullable = false)
     private Integer matchScore;
 
+    @Column(name = "embedding_score")
+    private Double embeddingScore;
+
+    @Column(name = "explanation_json", columnDefinition = "LONGTEXT")
+    private String explanationJson;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MatchStatus status = MatchStatus.POSSIBLE;
@@ -97,5 +103,21 @@ public class Match {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Double getEmbeddingScore() {
+        return embeddingScore;
+    }
+
+    public void setEmbeddingScore(Double embeddingScore) {
+        this.embeddingScore = embeddingScore;
+    }
+
+    public String getExplanationJson() {
+        return explanationJson;
+    }
+
+    public void setExplanationJson(String explanationJson) {
+        this.explanationJson = explanationJson;
     }
 }

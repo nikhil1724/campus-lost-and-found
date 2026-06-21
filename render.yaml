@@ -1,0 +1,66 @@
+databases:
+  - name: campus-lost-and-found-db
+    plan: starter
+    databaseName: lostandfound
+    user: campus_user
+
+services:
+  - type: web
+    name: campus-lost-and-found-backend
+    runtime: docker
+    dockerfilePath: backend/Dockerfile
+    dockerContext: backend
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: AI_SERVICE_URL
+        fromService:
+          name: campus-lost-and-found-ai-service
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DB_HOST
+        fromDatabase:
+          name: campus-lost-and-found-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: campus-lost-and-found-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: campus-lost-and-found-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: campus-lost-and-found-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: campus-lost-and-found-db
+          property: password
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_ADMIN_SEED_ENABLED
+        value: "false"
+
+  - type: web
+    name: campus-lost-and-found-ai-service
+    runtime: docker
+    dockerfilePath: ai_service/Dockerfile
+    dockerContext: ai_service
+    plan: starter
+    healthCheckPath: /health
+
+  - type: web
+    runtime: static
+    name: campus-lost-and-found-frontend
+    rootDir: campus-frontend
+    plan: starter
+    staticPublishPath: build
+    buildCommand: npm ci && npm run build
+    envVars:
+      - key: REACT_APP_API_BASE_URL
+        fromService:
+          name: campus-lost-and-found-backend
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
